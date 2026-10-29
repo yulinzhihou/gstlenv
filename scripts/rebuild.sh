@@ -43,9 +43,14 @@ if [ $? -eq 0 ]; then
 
   }
 
-  # mysql 初始化
+  # mysql 初始化 (宿主侧, 对齐非 Docker 版初始化逻辑)
   init_mysql() {
-    docker exec -d gsmysql /bin/bash /usr/local/bin/init_db.sh
+    if [ -f ${GS_PROJECT}/scripts/mysql_init.sh ]; then
+      bash ${GS_PROJECT}/scripts/mysql_init.sh
+    else
+      # 老逻辑兜底: 镜像内置初始化脚本
+      docker exec -d gsmysql /bin/bash /usr/local/bin/init_db.sh
+    fi
   }
 
   while :; do

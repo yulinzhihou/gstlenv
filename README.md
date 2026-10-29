@@ -1,3 +1,9 @@
+> **选择版本**：本仓库为 **Docker 容器版**（推荐，安装 docker 后容器化运行环境）。
+> 如需 **非 Docker 原生直装版**（免安装 docker，进程级原生安装环境，适用于 CentOS 8/9 + MySQL 8 等全新系统）：
+> **https://github.com/yulinzhihou/gstlenv_non_docker**
+>
+> 两个版本的全局命令（`untar` / `setini` / `runtlbb` / `setconfig` / ...）与环境配置文件（`/root/.gs/.env`）保持一致，可无缝切换。
+
 ## 项目支持
 
 查看支持的服务器系统版本 
@@ -63,6 +69,10 @@ curl -sSL https://gsgameshare.com/gsenv | bash
 # 执行此命令，进入交互配置界面
 setconfig
 ```
+
+> **MySQL 8.0 数据库初始化说明**（环境编号 4：CentOS 9 + MySQL 8.0）：
+> 初始化数据库已改为宿主机侧执行（自动等待容器就绪 → 卸载密码强度组件 → 强制 `mysql_native_password` 认证兼容 ODBC 老驱动 → 创建 `tlbbdb`/`web`/`gs_gmtools` 库 → 导入仓库内置基线 SQL → 校验表数），不再依赖镜像内置初始化脚本。
+> 如初始化中断或需修复，可随时重新执行 **`mysql_init`** 命令（幂等，已有数据的库会自动跳过导入）。
 
 - 第 3 步：上传服务端到 `/root` 下，服务端的名称只能是  `tlbb.tar.gz` 或者 `tlbb.zip` 否则后面的操作会报错
 
