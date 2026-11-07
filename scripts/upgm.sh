@@ -26,8 +26,11 @@ if [ $? -eq 0 ]; then
     . /usr/local/bin/color
   fi
 
-  GLOBAL_SCRIPT="/tlgame/tlbb/Public/Data/Script/ScriptGlobal.lua"
-  SCRIPT_DAT="/tlgame/tlbb/Public/Data/Script.dat"
+  # 自动检测服务端目录路径
+  detect_tlbb_path
+
+  GLOBAL_SCRIPT="${TLBB_PATH}/Public/Data/Script/ScriptGlobal.lua"
+  SCRIPT_DAT="${TLBB_PATH}/Public/Data/Script.dat"
 
   MONSTER_INI=$(
     cat <<EOF

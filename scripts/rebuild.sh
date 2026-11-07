@@ -25,6 +25,9 @@ if [ $? -eq 0 ]; then
     . /usr/local/bin/color
   fi
 
+  # 自动检测服务端目录路径
+  detect_tlbb_path
+
   # 备份数据
   setconfig_backup() {
     echo -ne "正在备份版本数据请稍候……\r\n"
@@ -66,7 +69,7 @@ if [ $? -eq 0 ]; then
     cd ${ROOT_PATH}/${GSDIR} &&
       docker-compose down &&
       rm -rf /tlgame/gsmysql/mysql &&
-      rm -rf /tlgame/tlbb/* &&
+      rm -rf ${TLBB_PATH}/* &&
       cd ${ROOT_PATH}/${GSDIR} &&
       docker-compose up -d &&
       setconfig_restore &&

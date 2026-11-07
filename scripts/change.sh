@@ -24,6 +24,10 @@ if [ $? -eq 0 ]; then
   else
     . /usr/local/bin/color
   fi
+
+  # 自动检测服务端目录路径
+  detect_tlbb_path
+
   # 换端前，先备份版本与数据库
   function backup_tlbb() {
     backup all
@@ -38,7 +42,7 @@ if [ $? -eq 0 ]; then
       docker-compose down &&
       sleep 10 &&
       rm -rf /tlgame/gsmysql/* &&
-      rm -rf /tlgame/tlbb/* &&
+      rm -rf ${TLBB_PATH}/* &&
       docker-compose up -d &&
       sleep 10 &&
       untar &&

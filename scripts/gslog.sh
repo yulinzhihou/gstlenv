@@ -26,6 +26,9 @@ if [ $? -eq 0 ]; then
         . /usr/local/bin/color
     fi
 
+    # 自动检测服务端目录路径
+    detect_tlbb_path
+
     # 查看日志方法
     function tail_log_file() {
         cd ${TLBB_PATH}"/Server/Log" &&

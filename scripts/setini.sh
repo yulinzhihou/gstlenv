@@ -12,6 +12,7 @@
 # Date :  2025-04-27
 # Notes:  gstlenv for CentOS/RedHat 7+ Debian 10+ and Ubuntu 18+
 # comment: 根据env文件的环境变量，修改对应的配置文件，复制配置文件替换到指定目录，并给与相应权限
+
 docker ps --format "{{.Names}}" | grep gsserver >/dev/null
 if [ $? -eq 0 ]; then
     # 颜色代码
@@ -26,6 +27,9 @@ if [ $? -eq 0 ]; then
         . /usr/local/bin/color
     fi
 
+    # 自动检测服务端目录路径（兼容任意目录名）
+    detect_tlbb_path
+
     BASE_PATH="/root/.tlgame/config"
     GS_PROJECT_PATH="/tlgame"
 
@@ -33,17 +37,19 @@ if [ $? -eq 0 ]; then
     docker exec -d gsmysql chown -R mysql:mysql /var/lib/mysql
 
     # 前置判断,如果服务端的路径都正确，就直接退出吧。
-    if [ ! -d "${GS_PROJECT_PATH}/tlbb/Server/" ]; then
+    # 使用自动检测的 TLBB_PATH 替代硬编码的 /tlgame/tlbb
+    if [ ! -d "${TLBB_PATH}/Server/" ]; then
         echo -e "${GSISSUE}\r\n"
-        echo "${CRED}请检查服务端的路径是否正确,必须是 /tlgame/tlbb/Server 不能是 /tlgame/tlbb2/Server, /tlgame/tlbbh${CEND}"
+        echo "${CRED}未找到有效的服务端目录（缺少 ${TLBB_PATH}/Server/）${CEND}"
+        echo "${CRED}请先执行 untar 解压服务端文件，或检查压缩包内目录结构${CEND}"
         exit 1
     fi
 
     tar zxf ${BASE_PATH}/ini.tar.gz -C ${BASE_PATH} >/dev/null 2>&1
     if [ ! -d "${GS_PROJECT_PATH}/billing/" ]; then
         mkdir -p ${GS_PROJECT_PATH}/billing/ &&
-            chown -R root:root ${GS_PROJECT_PATH}/billing ${GS_PROJECT_PATH}/tlbb &&
-            chmod -R 777 ${GS_PROJECT_PATH}/billing ${GS_PROJECT_PATH}/tlbb
+            chown -R root:root ${GS_PROJECT_PATH}/billing ${TLBB_PATH} &&
+            chmod -R 777 ${GS_PROJECT_PATH}/billing ${TLBB_PATH}
     fi
 
     # 需要判断环境的版本，使用不同版本的 billing 程序
@@ -57,37 +63,37 @@ if [ $? -eq 0 ]; then
 
     #每次更新后，先重置更改过的文件
     if [ ${IS_DLQ} -eq 0 ]; then
-        cat ${GS_PROJECT_PATH}/tlbb/run.sh | grep "cd /home/billing && ./billing up -d" >/dev/null 2>&1
+        cat ${TLBB_PATH}/run.sh | grep "cd /home/billing && ./billing up -d" >/dev/null 2>&1
         if [ $? -eq 1 ]; then
             # 确保文件末尾有换行符，避免命令被直接拼接到上一行（如 fi 后面）
-            if [ -f ${GS_PROJECT_PATH}/tlbb/run.sh ] && [ -s ${GS_PROJECT_PATH}/tlbb/run.sh ]; then
+            if [ -f ${TLBB_PATH}/run.sh ] && [ -s ${TLBB_PATH}/run.sh ]; then
                 # 检查文件最后一个字符是否是换行符
                 # 使用最简单可靠的方法：读取最后一个字节并检查
-                LAST_BYTE=$(tail -c 1 ${GS_PROJECT_PATH}/tlbb/run.sh 2>/dev/null | od -An -tu1 | tr -d ' \n')
+                LAST_BYTE=$(tail -c 1 ${TLBB_PATH}/run.sh 2>/dev/null | od -An -tu1 | tr -d ' \n')
                 # 如果最后一个字节不是 10（LF换行符）或 13（CR），说明没有换行符，需要添加
                 if [ -n "$LAST_BYTE" ] && [ "$LAST_BYTE" != "10" ] && [ "$LAST_BYTE" != "13" ]; then
                     # 如果最后一个字符不是换行符，则先添加一个换行符
-                    printf '\n' >>${GS_PROJECT_PATH}/tlbb/run.sh
+                    printf '\n' >>${TLBB_PATH}/run.sh
                 fi
             fi
             # 追加新的命令（使用 echo 确保有换行符）
-            echo "" >>${GS_PROJECT_PATH}/tlbb/run.sh
-            echo "cd /home/billing && ./billing up -d" >>${GS_PROJECT_PATH}/tlbb/run.sh
-            echo "" >>${GS_PROJECT_PATH}/tlbb/run.sh
+            echo "" >>${TLBB_PATH}/run.sh
+            echo "cd /home/billing && ./billing up -d" >>${TLBB_PATH}/run.sh
+            echo "" >>${TLBB_PATH}/run.sh
         fi
     fi
     # 解压配置文件，根据服务端程序，进行生成 启动脚本 run.sh
-    if [ -f "${GS_PROJECT_PATH}/tlbb/run.sh" ]; then
-        sed -i '/exit/s||sleep 1|' ${GS_PROJECT_PATH}/tlbb/run.sh
-        cat ${GS_PROJECT_PATH}/tlbb/run.sh | grep "tail -f /dev/null" >/dev/null 2>&1
+    if [ -f "${TLBB_PATH}/run.sh" ]; then
+        sed -i '/exit/s||sleep 1|' ${TLBB_PATH}/run.sh
+        cat ${TLBB_PATH}/run.sh | grep "tail -f /dev/null" >/dev/null 2>&1
         if [ $? -eq 0 ]; then
-            echo "tail -f /dev/null" >>${GS_PROJECT_PATH}/tlbb/run.sh
+            echo "tail -f /dev/null" >>${TLBB_PATH}/run.sh
         fi
     fi
 
     # 游戏内注册=0，登录器注册=1
     if [ ${IS_DLQ} == 1 ]; then
-        sed -i "s/GS_BILLING/sleep 0/g" ${GS_PROJECT_PATH}/tlbb/run.sh
+        sed -i "s/GS_BILLING/sleep 0/g" ${TLBB_PATH}/run.sh
     fi
 
     # 先将编码转换一下
@@ -127,11 +133,11 @@ BEGIN {
 {
     print
 }
-' "${GS_PROJECT_PATH}/tlbb/Server/Config/ServerInfo.ini" >${BASE_PATH}/tmp1 &&
+' "${TLBB_PATH}/Server/Config/ServerInfo.ini" >${BASE_PATH}/tmp1 &&
         # 1. 强制转换换行符为 CRLF（双重保障）
         unix2dos ${BASE_PATH}/tmp1 >/dev/null 2>&1
 
-    \cp -rf ${BASE_PATH}/tmp1 "${GS_PROJECT_PATH}/tlbb/Server/Config/ServerInfo.ini"
+    \cp -rf ${BASE_PATH}/tmp1 "${TLBB_PATH}/Server/Config/ServerInfo.ini"
 
     # 使用awk进行精准替换
     awk -v mother_ip="$MOTHER_IP" -v world_ip="$WORLD_IP" '
@@ -170,7 +176,7 @@ match($0, /^\[[ \t]*[Ww][Oo][Rr][Ll][Dd][ \t]*\]/, arr) {
     print
 }
  
-' "${GS_PROJECT_PATH}/tlbb/Server/Config/ServerInfo.ini" >${BASE_PATH}/tmp1 &&
+' "${TLBB_PATH}/Server/Config/ServerInfo.ini" >${BASE_PATH}/tmp1 &&
         # 1. 强制转换换行符为 CRLF（双重保障）
         unix2dos ${BASE_PATH}/tmp1 >/dev/null 2>&1
 
@@ -193,7 +199,7 @@ in_system && /^DBName=/ { $0="DBName=" dbname }
 in_system && /^DBUser=/ { $0="DBUser=" dbuser }
 in_system && /^DBPassword=/ { $0="DBPassword=" dbpassword }
 { print }  # 打印所有行（包括未修改的）
-' "${GS_PROJECT_PATH}/tlbb/Server/Config/LoginInfo.ini" >${BASE_PATH}/tmp2 &&
+' "${TLBB_PATH}/Server/Config/LoginInfo.ini" >${BASE_PATH}/tmp2 &&
         # 1. 强制转换换行符为 CRLF（双重保障）
         unix2dos ${BASE_PATH}/tmp2 >/dev/null 2>&1
 
@@ -216,7 +222,7 @@ in_system && /^DBName=/ { $0="DBName=" dbname }
 in_system && /^DBUser=/ { $0="DBUser=" dbuser }
 in_system && /^DBPassword=/ { $0="DBPassword=" dbpassword }
 { print }
-' "${GS_PROJECT_PATH}/tlbb/Server/Config/ShareMemInfo.ini" >${BASE_PATH}/tmp3 &&
+' "${TLBB_PATH}/Server/Config/ShareMemInfo.ini" >${BASE_PATH}/tmp3 &&
         # 1. 强制转换换行符为 CRLF
         unix2dos ${BASE_PATH}/tmp3 >/dev/null 2>&1
 
@@ -335,18 +341,17 @@ EOF
         fi
     fi
 
-    if [ ! -d /tlgame/tlbb/Server ]; then
+    if [ ! -d "${TLBB_PATH}/Server" ]; then
         echo -e "${GSISSUE}\r\n"
         echo -e "${CRED}未上传服务端执行解压操作; 正确操作：上传服务端压缩包 tlbb.tar.gz或者 tlbb.zip 到 /root 目录下，执行 untar 再执行本命令${CEND}"
-        echo -e "${CRED}上传了服务端也解压了，但服务端的目录名不正确：必须是 /tlgame/tlbb 不能是 /tlgame/tlbb2, /tlgame/tlbbhj${CEND}"
         exit 1
     else
         #复制到已经修改好的文件到指定容器
         \cp -rf ${BASE_PATH}/config.yaml ${GS_PROJECT_PATH}/billing/
         # 复制 ini 到 tlbb 配置目录
-        \cp -rf ${BASE_PATH}/tmp1 "${GS_PROJECT_PATH}/tlbb/Server/Config/ServerInfo.ini"
-        \cp -rf ${BASE_PATH}/tmp2 "${GS_PROJECT_PATH}/tlbb/Server/Config/LoginInfo.ini"
-        \cp -rf ${BASE_PATH}/tmp3 "${GS_PROJECT_PATH}/tlbb/Server/Config/ShareMemInfo.ini"
+        \cp -rf ${BASE_PATH}/tmp1 "${TLBB_PATH}/Server/Config/ServerInfo.ini"
+        \cp -rf ${BASE_PATH}/tmp2 "${TLBB_PATH}/Server/Config/LoginInfo.ini"
+        \cp -rf ${BASE_PATH}/tmp3 "${TLBB_PATH}/Server/Config/ShareMemInfo.ini"
         # 部署配置文件到容器里面
         docker cp -q ${BASE_PATH}/odbc.ini gsserver:/etc
         docker cp -q ${GS_PROJECT}/scripts/step.sh gsserver:/usr/local/bin/step
@@ -361,7 +366,7 @@ EOF
         cd ${BASE_PATH}/ &&
             rm -rf ${BASE_PATH}/*.ini ${BASE_PATH}/config.yaml ${BASE_PATH}/billing
         # chown -R root:root ${GS_PROJECT_PATH} &&
-        chmod -R 777 ${GS_PROJECT_PATH}/billing ${GS_PROJECT_PATH}/tlbb
+        chmod -R 777 ${GS_PROJECT_PATH}/billing ${TLBB_PATH}
         if [ $? -eq 0 ]; then
             echo -e "${CSUCCESS}配置文件已经写入成功，可以执行【runtlbb】进行开服操作！！如需要配置在线GM，请执行【upgm】进行配置，再执行【runtlbb】进行开服操作！！${CEND}"
             exit 0

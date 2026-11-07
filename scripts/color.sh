@@ -47,3 +47,38 @@ CQUESTION="$CMAGENTA"
 CWARNING="$CYELLOW"
 CMSG="$CCYAN"
 GSISSUE="${CRED}如果您有疑问，将上述报错截图或者复制提交到: https://gitee.com/yulinzhihou/gstlenv/issues 我们会第一时间为您处理！！ ${CEND}"
+
+# ============================================================
+# 自动检测服务端目录路径（兼容 tlbb / tlbb2 / tlbbh 等任意目录名）
+# 查找规则：在 /tlgame/ 下寻找包含 Server/Config/ServerInfo.ini 的目录
+# 结果：自动更新全局变量 TLBB_PATH，无需手动指定
+# ============================================================
+detect_tlbb_path() {
+    local search_root="${TLBB_HOME:-/tlgame}"
+    local found_dir=""
+
+    # 如果 .env 里已经指定了 TLBB_PATH 且目录存在，直接使用
+    if [ -n "${TLBB_PATH}" ] && [ -f "${TLBB_PATH}/Server/Config/ServerInfo.ini" ]; then
+        return 0
+    fi
+
+    # 在 /tlgame 下递归查找 Server/Config/ServerInfo.ini（最多 3 层深度）
+    while IFS= read -r line; do
+        if [ -f "$line" ]; then
+            # Server/Config/ServerInfo.ini 的上两级就是服务端根目录
+            found_dir=$(dirname "$(dirname "$(dirname "$line")")")
+            break
+        fi
+    done < <(find "${search_root}" -maxdepth 4 -path "*/Server/Config/ServerInfo.ini" 2>/dev/null | head -5)
+
+    if [ -n "${found_dir}" ] && [ -d "${found_dir}" ]; then
+        TLBB_PATH="${found_dir}"
+        export TLBB_PATH
+        return 0
+    fi
+
+    # 兜底：如果没找到，使用默认路径
+    TLBB_PATH="${search_root}/tlbb"
+    export TLBB_PATH
+    return 1
+}

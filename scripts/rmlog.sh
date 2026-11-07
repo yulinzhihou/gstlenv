@@ -26,6 +26,9 @@ if [ $? -eq 0 ]; then
         . /usr/local/bin/color
     fi
 
+    # 自动检测服务端目录路径
+    detect_tlbb_path
+
     # 先判断目录是否存在
     if [ -f ${TLBB_PATH}"/Server/Log" ]; then
         # 存在目录则进行打印监听，通过传入的 login ShareMemory world等进程的参数进行查看

@@ -24,6 +24,9 @@ else
     . /usr/local/bin/color
 fi
 
+# 自动检测服务端目录路径
+detect_tlbb_path
+
 FILE_PATH="/root/.gs/"
 # 数据库密码
 # 当前在使用的数据库密码
@@ -418,7 +421,7 @@ main() {
                 # 备份数据
                 setconfig_backup
 
-                if [ ! -d /tlgame/tlbb/Server/Config ]; then
+                if [ ! -d ${TLBB_PATH}/Server/Config ]; then
                     echo -e "${CSUCCESS}未发现版本，请上传版本后依次执行 【 untar 】【 setini 】【 runtlbb 】进行开服！！${CEND}"
                     exit 0
                 else

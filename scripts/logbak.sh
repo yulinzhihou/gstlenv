@@ -25,9 +25,12 @@ if [ $? -eq 0 ]; then
     . /usr/local/bin/color
   fi
 
-  # 日志目录配置
-  LOG_DIR="/tlgame/tlbb/Server/Log"
-  LOGBAK_DIR="/tlgame/tlbb/logbak"
+  # 自动检测服务端目录路径
+  detect_tlbb_path
+
+  # 日志目录配置（使用自动检测的 TLBB_PATH）
+  LOG_DIR="${TLBB_PATH}/Server/Log"
+  LOGBAK_DIR="${TLBB_PATH}/logbak"
   DEFAULT_INTERVAL=1  # 默认1小时备份一次
   DEFAULT_KEEP_NUM=10 # 默认保留10份
 
